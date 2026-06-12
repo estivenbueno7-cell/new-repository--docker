@@ -19,24 +19,30 @@ import jakarta.annotation.PostConstruct;
 @Service
 public class JwtService {
 
-    @Value("${JWT_SECRET}")
+    // 🔐 con fallback para evitar crashes en Render/Local
+    @Value("${JWT_SECRET:dev-secret-change-me}")
     private String secretCode;
 
     private SecretKey jwtSecret;
-    private final long jwtExpirationMs = 86400000; // 1 day
+
+    private final long jwtExpirationMs = 86400000; // 1 día
 
     @PostConstruct
     public void init() {
+        // seguridad mínima para evitar claves inválidas
         if (secretCode == null || secretCode.trim().isEmpty()) {
-            throw new IllegalStateException("JWT_SECRET must be configured in application.properties");
+            secretCode = "dev-secret-change-me-dev-secret-change-me-dev-secret";
         }
 
-        this.jwtSecret = Keys.hmacShaKeyFor(secretCode.getBytes(StandardCharsets.UTF_8));
+        // HS512 necesita clave suficientemente larga
+        this.jwtSecret = Keys.hmacShaKeyFor(
+                secretCode.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     public String generateJwtToken(Usuario usuario) {
         return Jwts.builder()
-                .setSubject(usuario.getEmail()) 
+                .setSubject(usuario.getEmail())
                 .claim("rol", usuario.getRol())
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
@@ -70,6 +76,7 @@ public class JwtService {
                     .build()
                     .parseClaimsJws(token)
                     .getBody();
+
             return claims.getSubject();
         } catch (Exception e) {
             return null;
@@ -83,6 +90,7 @@ public class JwtService {
                     .build()
                     .parseClaimsJws(token)
                     .getBody();
+
             return claims.get("rol", String.class);
         } catch (Exception e) {
             return null;

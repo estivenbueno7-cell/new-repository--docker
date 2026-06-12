@@ -1,21 +1,20 @@
-# Usar una imagen oficial de OpenJDK runtime como imagen base
-FROM openjdk:17-jdk-slim
+# BUILD STAGE
+FROM maven:3.9.6-eclipse-temurin-17 AS build
 
-# Establecer el directorio de trabajo en el contenedor
 WORKDIR /app
 
-COPY .mvn/ .mvn
-COPY mvnw pom.xml ./
-
-RUN ./mvnw dependency:go-offline -B
-
-# Copiar el resto del código fuente de la aplicación
+COPY pom.xml .
 COPY src ./src
 
-RUN ./mvnw package -DskipTests
+RUN mvn clean package -DskipTests
 
-# Hacer que el puerto 8080 esté disponible para el mundo exterior a este contenedor
+# RUN STAGE
+FROM eclipse-temurin:17-jdk
+
+WORKDIR /app
+
+COPY --from=build /app/target/*.jar app.jar
+
 EXPOSE 8080
 
-# Ejecutar el archivo JAR
-ENTRYPOINT ["java", "-jar", "target/demo-0.0.1-SNAPSHOT.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
